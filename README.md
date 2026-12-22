@@ -30,4 +30,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Catch2 v3.5.2; run `feral test` or CTest. Tests live in `tests/`.
 <!-- feral:entry:74726163793a6265646c616d5f636f7265 -->
 - Tracy v0.13.1 for `bedlam_core`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
+<!-- feral:entry:636f646567656e3a637565733a6265646c616d5f636f7265 -->
+- Edit `content/cues.rb`; `tools/generate_cues.rb` generates a build-directory header for `bedlam_core`.
 <!-- feral:capabilities:end -->
