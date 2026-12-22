@@ -61,8 +61,10 @@ a transient spectrum, peak/RMS/DC, layer soloing and WAV export to a chosen
 directory. Space replays and Escape closes. The export is the current preview
 (full sound or selected layer), with the authored PCM gain rather than the
 audition volume. The spectrum is a 1024-sample Hann-window DFT centered near the
-strongest sample. Queue progress is approximate and does not measure hardware
-latency. If a device cannot be opened, the inspector and export still work.
+strongest sample. The preview device is opened and primed once, retained across selections,
+and re-primed after idle with a transport-only 160 ms cold / 24 ms warm lead
+and 60 ms tail; these guards never alter cooked WAVs. Queue progress excludes
+these guards and is approximate, not a hardware latency measurement. If a device cannot be opened, the inspector and export still work.
 
 Dear ImGui v1.92.6 is a pinned gallery-only dependency. SDL_Renderer3 is used
 for this tool-oriented UI, not the ecosystem's game graphics. Set both

@@ -43,10 +43,26 @@ sound :boost_ignition, category: :vehicle, duration_ms: 720, variants: 4, seed: 
   layer :sine, duration_ms: 680, from_hz: 75, to_hz: 280, gain: 0.28, attack_ms: 30, release_ms: 180
 end
 
-sound :incoming_warning, category: :vehicle, duration_ms: 630, variants: 2, seed: 56, variation: 0.025 do
-  layer :square, duration_ms: 170, from_hz: 920, to_hz: 920, gain: 0.19, release_ms: 23, lowpass_hz: 2600
-  layer :square, offset_ms: 215, duration_ms: 170, from_hz: 920, to_hz: 920, gain: 0.19, release_ms: 23, lowpass_hz: 2600
-  layer :square, offset_ms: 430, duration_ms: 170, from_hz: 1230, to_hz: 1230, gain: 0.20, release_ms: 35, lowpass_hz: 3000
+# A three-part escalating klaxon: midrange saw + dissonant FM horn,
+# low body and a sharp attack. The last longer burst calls for immediate action.
+sound :incoming_warning, category: :vehicle, duration_ms: 760, variants: 2, seed: 56, variation: 0.025 do
+  layer :saw, duration_ms: 190, from_hz: 510, to_hz: 735, gain: 0.52, attack_ms: 5, release_ms: 35, lowpass_hz: 4500, drive: 1.2
+  layer :sine, duration_ms: 190, from_hz: 780, to_hz: 1110, gain: 0.23, attack_ms: 5, release_ms: 35, fm_hz: 190, fm_index: 2.6
+  layer :square, duration_ms: 190, from_hz: 255, to_hz: 365, gain: 0.18, attack_ms: 8, release_ms: 40, lowpass_hz: 2100
+  layer :pink, duration_ms: 155, gain: 0.22, attack_ms: 3, release_ms: 140, lowpass_hz: 2000
+  layer :white, duration_ms: 42, gain: 0.18, attack_ms: 1, release_ms: 40, lowpass_hz: 7500
+
+  layer :saw, offset_ms: 235, duration_ms: 175, from_hz: 615, to_hz: 875, gain: 0.55, attack_ms: 4, release_ms: 30, lowpass_hz: 4900, drive: 1.3
+  layer :sine, offset_ms: 235, duration_ms: 175, from_hz: 920, to_hz: 1320, gain: 0.25, attack_ms: 4, release_ms: 30, fm_hz: 225, fm_index: 2.9
+  layer :square, offset_ms: 235, duration_ms: 175, from_hz: 305, to_hz: 435, gain: 0.20, attack_ms: 6, release_ms: 36, lowpass_hz: 2400
+  layer :pink, offset_ms: 235, duration_ms: 150, gain: 0.23, attack_ms: 3, release_ms: 140, lowpass_hz: 2300
+  layer :white, offset_ms: 235, duration_ms: 38, gain: 0.18, attack_ms: 1, release_ms: 36, lowpass_hz: 8000
+
+  layer :saw, offset_ms: 445, duration_ms: 305, from_hz: 735, to_hz: 1020, gain: 0.61, attack_ms: 3, release_ms: 60, lowpass_hz: 5300, drive: 1.5
+  layer :sine, offset_ms: 445, duration_ms: 305, from_hz: 1120, to_hz: 1530, gain: 0.30, attack_ms: 3, release_ms: 60, fm_hz: 255, fm_index: 3.2
+  layer :square, offset_ms: 445, duration_ms: 305, from_hz: 370, to_hz: 510, gain: 0.21, attack_ms: 5, release_ms: 75, lowpass_hz: 2550
+  layer :pink, offset_ms: 445, duration_ms: 290, gain: 0.27, attack_ms: 3, release_ms: 260, lowpass_hz: 2500
+  layer :white, offset_ms: 445, duration_ms: 60, gain: 0.23, attack_ms: 1, release_ms: 58, lowpass_hz: 8600
 end
 
 sound :menu_select, category: :ui, duration_ms: 95, variants: 3, seed: 13, variation: 0.035 do

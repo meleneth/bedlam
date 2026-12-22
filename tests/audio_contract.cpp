@@ -1,4 +1,6 @@
 #include "bedlam/audio.hpp"
+#include "../src/preview_timing.hpp"
+#include <algorithm>
 
 #include <array>
 #include <cmath>
@@ -25,6 +27,14 @@ template<class F> void rejects(F action) {
 
 int main() {
     try {
+        using namespace bedlam::preview;
+        require(lead_time(0, 0, 0) == cold_lead_ms, "fresh device must be primed");
+        require(lead_time(159, 160, 1660) == cold_lead_ms, "unfinished pre-roll");
+        require(lead_time(160, 160, 1660) == warm_lead_ms, "warm replay");
+        require(lead_time(1660, 160, 1660) == cold_lead_ms, "idle device must be primed");
+        require(content_progress(1800, 1000, 200) == 0.0F, "pre-roll progress");
+        require(content_progress(700, 1000, 200) == 0.5F, "content progress");
+        require(content_progress(150, 1000, 200) == 1.0F, "tail progress");
         constexpr std::array layers{bedlam::Layer{bedlam::Wave::sine, 0, 100, 5, 10,
                                                  440, 440, 0.6, 0, 0, 0, 0}};
         const bedlam::Recipe sine{"test", "fixture", 100, 2, 42, 0.1, layers};
@@ -60,6 +70,19 @@ int main() {
         invalid.duration_ms = 10;
         rejects([&] { (void)bedlam::render(invalid); });
         require(bedlam::catalog().size() >= 14U, "catalog incomplete");
+        const auto recipes = bedlam::catalog();
+        const auto warning = std::find_if(recipes.begin(), recipes.end(), [](const auto& recipe) {
+            return recipe.id == "incoming_warning";
+        });
+        require(warning != recipes.end(), "warning recipe missing");
+        const auto alarm = bedlam::render(*warning);
+        require(bedlam::analyze(alarm.samples).peak > 0.80, "warning too weak");
+        require(bedlam::analyze(alarm.samples).rms > 0.22, "warning too quiet");
+        auto view = std::span<const float>{alarm.samples};
+        require(bedlam::analyze(view.subspan(200U * 48U, 30U * 48U)).peak < 0.01,
+                "warning needs distinct bursts");
+        require(bedlam::analyze(view.subspan(420U * 48U, 20U * 48U)).peak < 0.01,
+                "warning needs distinct bursts");
         std::size_t checked = 0;
         for (const auto& recipe : bedlam::catalog()) {
             const auto base = bedlam::render(recipe);

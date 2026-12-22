@@ -1,4 +1,5 @@
 #include "bedlam/audio.hpp"
+#include "preview_audio.hpp"
 
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_error.h>
@@ -62,67 +63,6 @@ struct RendererGuard {
     ~RendererGuard() { ImGui_ImplSDLRenderer3_Shutdown(); }
     RendererGuard(const RendererGuard&) = delete;
     RendererGuard& operator=(const RendererGuard&) = delete;
-};
-
-class Preview {
-public:
-    Preview() = default;
-    Preview(const Preview&) = delete;
-    Preview& operator=(const Preview&) = delete;
-    ~Preview() {
-        stop();
-        if (initialized_) {
-            SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        }
-    }
-    void stop() { stream_.reset(); bytes_ = 0; }
-    void play(const bedlam::Audio& audio, float volume) {
-        stop();
-        if (!initialized_) {
-            check(SDL_InitSubSystem(SDL_INIT_AUDIO));
-            initialized_ = true;
-        }
-        SDL_AudioSpec spec{};
-        spec.format = SDL_AUDIO_F32;
-        spec.channels = 1;
-        spec.freq = static_cast<int>(audio.sample_rate);
-        stream_.reset(SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
-                                                nullptr, nullptr));
-        try {
-            check(stream_ != nullptr);
-            bytes_ = static_cast<int>(audio.samples.size() * sizeof(float));
-            check(SDL_SetAudioStreamGain(stream_.get(), volume));
-            check(SDL_PutAudioStreamData(stream_.get(), audio.samples.data(), bytes_));
-            check(SDL_FlushAudioStream(stream_.get()));
-            check(SDL_ResumeAudioStreamDevice(stream_.get()));
-        } catch (...) {
-            stop();
-            throw;
-        }
-    }
-    void set_gain(float gain) {
-        if (stream_) {
-            check(SDL_SetAudioStreamGain(stream_.get(), gain));
-        }
-    }
-    // Input queue progress, not a hardware-clock latency measurement.
-    float progress() {
-        if (!stream_ || bytes_ <= 0) {
-            return 0.0F;
-        }
-        const auto queued = SDL_GetAudioStreamQueued(stream_.get());
-        if (queued < 0) {
-            stop();
-            throw std::runtime_error(std::string("Audio stream: ") + SDL_GetError());
-        }
-        return std::clamp(1.0F - static_cast<float>(queued) / static_cast<float>(bytes_),
-                          0.0F, 1.0F);
-    }
-private:
-    bool initialized_ = false;
-    int bytes_ = 0;
-    std::unique_ptr<SDL_AudioStream, decltype(&SDL_DestroyAudioStream)> stream_{
-        nullptr, SDL_DestroyAudioStream};
 };
 
 std::string title(std::string_view id) {
@@ -227,6 +167,8 @@ public:
             }
         }
         refresh(false);
+        // Open the physical audio route before the first user interaction.
+        attempt([&] { preview_.warmup(); });
     }
 
     void frame() {
@@ -445,7 +387,7 @@ private:
 
     std::vector<bedlam::Audio> previews_;
     std::vector<std::string_view> categories_;
-    Preview preview_;
+    bedlam::preview::Player preview_;
     bedlam::Audio current_{};
     bedlam::Metrics metrics_{};
     std::array<float, 256> spectrum_{};
