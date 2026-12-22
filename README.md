@@ -1,0 +1,108 @@
+# Bedlam
+
+**Controlled chaos.**
+
+A declarative game-audio authoring toolkit, offline asset cooker, reusable C++20 runtime and interactive sound-design gallery. Author audio once, reuse it across games, and let deterministic tooling do the rendering.
+
+## Status
+
+This repository begins with an optional Feral bootstrap. It is not yet an audio engine, synthesizer or gallery. The generated executable and Ruby codegen example are scaffolding.
+
+## Bootstrap (maintainers only)
+
+From a fresh clone of the initial repository, with Feral installed and a configured Git identity:
+
+```sh
+git clone https://github.com/meleneth/bedlam.git
+cd bedlam
+bash bootstrap.sh
+```
+
+The script requires a clean main branch. It generates the native C++ project in a temporary repository, retains Feral's logical commits, and merges the foundation into the current checkout while preserving this README. It does not push or run CI. An existing Feral source checkout can be selected with `FERAL_HOME`; otherwise the installed `feral` command is used.
+
+The bootstrap creates a `bedlam` starter executable, a portable `bedlam_core` static library, an illustrative Ruby cue codegen pipeline, SDL3 linkage for the executable, fmt, Catch2, optional Tracy, strict diagnostics, sanitizer/coverage/lint profiles, Debian Docker tooling, GitLab CI configuration and Debian packaging.
+
+## Build and test after bootstrap
+
+Native CMake files are authoritative. With the generated foundation committed, fresh clones do **not** require Feral, Cast, DAST or a bootstrap run.
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --parallel
+ctest --test-dir build/native --output-on-failure
+./build/native/bedlam
+```
+
+Host Ruby is needed for the generated content pipeline. CMake may acquire pinned native dependencies on the first build. The generated development documentation below describes installed capabilities and native toolchain prerequisites.
+
+Optional Feral lifecycle:
+
+```sh
+feral activate desktop
+feral build
+feral test
+feral run
+```
+
+## Architecture and ownership
+
+- **Ruby authoring gem / CLI:** trusted declarative recipes, validation, lowering into versioned data or generated code, offline compilation, asset provenance and diagnostics.
+- **Portable C++ core:** cue scheduling, parameter binding, deterministic variation, routing policy, bounded voice/concurrency decisions and headless testability.
+- **DSP and rendering:** synthesize and manipulate samples offline; optionally compile continuous instruments to native code for real-time use. Evaluate Faust rather than reinventing sophisticated DSP.
+- **Playback adapter:** select one backend after a focused SDL3_mixer versus miniaudio comparison. SDL3_mixer requires SDL 3.4+; the initial Feral SDL3 scaffold alone does not imply mixer compatibility. Do not write a device/mixer engine or a multi-backend framework without demonstrated need.
+- **Gallery:** native audition and design workbench; eventually `bedlam_gallery`. Waveforms, spectrograms, layer isolation, parameter editing, seeded variations, A/B audition, polyphony/positioning fixtures, export and recipe inspection.
+- **Manyfold:** optional asset-cooking and retrieval integration. Bedlam owns audio semantics; Manyfold owns asset identity, cooking coordination, bundle storage and retrieval. Bedlam must also work without Manyfold. Do not invent a competing general-purpose asset pack format.
+- **Fryer:** peer presentation library; both may respond to the same semantic gameplay event. Neither owns simulation. Feral provisions the native project but never becomes a fresh-clone build dependency.
+
+## Authoring goals
+
+Support imported samples alongside procedural sound: oscillators, noise, envelopes, pitch sweeps, filters, FM/additive synthesis, saturation, reverb/delay, sample layering, seeded variations and hierarchical reusable recipes. Prefer baked assets for short fixed sounds; reserve live synthesis for continuously responsive sources such as engines, charging weapons and ambience.
+
+Separate a sound asset from a cue. Cues should support sequence/parallel groups, weighted variations, cooldowns, priorities, bounded polyphony, voice stealing, loops, fades, mixer groups, ducking, parameter binding and positional emitters. Music stems and bar-aligned transitions are later milestones, not initial requirements.
+
+Proposed authoring shape (illustrative, not implemented):
+
+```ruby
+sound :plasma_discharge do
+  duration 280.ms
+  layer :body do
+    oscillator :sawtooth
+    pitch from: 1800.hz, to: 140.hz
+    envelope attack: 2.ms, decay: 160.ms
+  end
+  variants count: 8, seed: 42
+end
+
+cue :plasma_fire do
+  bus :weapons
+  play :plasma_discharge
+end
+```
+
+## Asset policy
+
+Keep original/imported samples and editable recipes separately versioned, with license and provenance metadata. Use WAV/FLAC where lossless source is appropriate, resident decoded PCM for low-latency short cues, and evaluate Ogg Vorbis/Opus for distribution and streaming. Cooked assets must not depend on their packaging location.
+
+Manyfold currently supports embedded assets and plans external asset bundles. Audio should help define that contract, not require it before simple playback works: immutable embedded spans, externally backed spans with retained owners, seekable streams, prefetch and explicit residency/lifetime policies. Resident, on-demand and streamed assets are separate policies. No blocking filesystem access on the audio callback.
+
+## Quality and portability
+
+- Stable semantic event IDs, explicit seeds and deterministic offline renders within documented compatible environments.
+- Audio RNG and playback state must never affect authoritative game simulation or replay fingerprints.
+- Headless fixtures, WAV rendering and structured pass/fail tests; verify frame counts, finite samples, peak levels, loop boundaries, routing, ordering, variation and bounded polyphony.
+- No allocation, blocking I/O or unbounded work on the realtime callback path.
+- A missing or disconnected device must not stop gameplay, and voice/resource ownership must be explicit.
+- Linux is the first validated runtime target; Windows AMD64, Android, WASM and eventually macOS are intended targets, not verified support claims. WASM requires explicit browser audio activation and suspend/resume tests.
+- GitLab CI only. Do not add or trigger GitHub Actions.
+
+## Milestones
+
+1. Bootstrap the native skeleton, verify build and tests.
+2. Compare SDL3_mixer and miniaudio with headless/offline mixing, memory-backed samples, streaming and a real device smoke test. Evaluate Faust and pin chosen dependencies.
+3. Implement Ruby recipe/cue IR, validation, offline rendering and basic runtime playback; expose a standalone CMake library target (`bedlam::bedlam` planned).
+4. Build a substantial audition gallery with original synthesized and imported sound families plus objective diagnostics.
+5. Integrate Manyfold's asset interface and live instruments; first gameplay integration in Null Velocity, replacing duplicate audio code where warranted.
+6. Cross-game adoption in Vectorburn, Hyperverse and Fairlanes; Fryer synchronization fixtures.
+7. External pack/streaming integration, adaptive music and optional MIDI workbench controls.
+
+The Ruby gem, CLI, native runtime, cooker and gallery remain in this repository until a concrete reason to split them emerges.
