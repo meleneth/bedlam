@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(bedlam LANGUAGES CXX)
+include(cmake/FeralCoverage.cmake)
 include(cmake/FeralQuality.cmake)
 include(cmake/FeralTracy.cmake)
 set(CMAKE_CXX_STANDARD 20)
@@ -58,3 +59,6 @@ target_include_directories(bedlam_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/gene
 feral_quality(bedlam)
 feral_quality(bedlam_smoke)
 feral_quality(bedlam_core)
+feral_coverage(bedlam)
+feral_coverage(bedlam_smoke)
+feral_coverage(bedlam_core)

@@ -34,4 +34,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Edit `content/cues.rb`; `tools/generate_cues.rb` generates a build-directory header for `bedlam_core`.
 <!-- feral:entry:7175616c697479 -->
 - Strict compiler warnings, clang-tidy and isolated sanitizer profiles (`desktop-asan`, `desktop-ubsan`, `desktop-tsan`, `desktop-lint`).
+<!-- feral:entry:6d6f64756c653a636f766572616765 -->
+- Run `feral coverage` for native GCC/gcovr HTML and Cobertura reports in the desktop-coverage build.
 <!-- feral:capabilities:end -->
