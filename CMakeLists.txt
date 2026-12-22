@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(bedlam LANGUAGES CXX)
+include(cmake/FeralQuality.cmake)
 include(cmake/FeralTracy.cmake)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,3 +55,6 @@ add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/cues.hpp" COMMA
 add_custom_target(cues_generate DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/generated/cues.hpp")
 add_dependencies(bedlam_core cues_generate)
 target_include_directories(bedlam_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+feral_quality(bedlam)
+feral_quality(bedlam_smoke)
+feral_quality(bedlam_core)

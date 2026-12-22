@@ -32,4 +32,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Tracy v0.13.1 for `bedlam_core`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
 <!-- feral:entry:636f646567656e3a637565733a6265646c616d5f636f7265 -->
 - Edit `content/cues.rb`; `tools/generate_cues.rb` generates a build-directory header for `bedlam_core`.
+<!-- feral:entry:7175616c697479 -->
+- Strict compiler warnings, clang-tidy and isolated sanitizer profiles (`desktop-asan`, `desktop-ubsan`, `desktop-tsan`, `desktop-lint`).
 <!-- feral:capabilities:end -->
