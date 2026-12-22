@@ -1,4 +1,5 @@
 #include "bedlam/audio.hpp"
+#include "bedlam/sample_player.hpp"
 #include "preview_audio.hpp"
 
 #include <SDL3/SDL_audio.h>
@@ -185,6 +186,7 @@ public:
         ImGui::SameLine();
         ImGui::Text("%zu sounds", bedlam::catalog().size());
         ImGui::Separator();
+        mixer_panel();
         if (ImGui::BeginTable("workspace", 2, ImGuiTableFlags_Resizable |
                 ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp)) {
             ImGui::TableSetupColumn("Library", ImGuiTableColumnFlags_WidthStretch, 0.38F);
@@ -211,6 +213,62 @@ private:
         }
     }
 
+    void mixer_panel() {
+        if (mix_) attempt([&] { mix_->update(); });
+        if (!ImGui::CollapsingHeader("Polyphonic mixer")) return;
+        if (!mix_) {
+            if (ImGui::Button("Open mixer")) attempt([&] {
+                std::vector<std::vector<std::uint8_t>> wavs;
+                std::vector<bedlam::EmbeddedSample> entries;
+                wavs.reserve(previews_.size());
+                entries.reserve(previews_.size());
+                for (std::size_t i = 0; i < previews_.size(); ++i) {
+                    wavs.push_back(bedlam::encode_wav(previews_[i]));
+                    entries.push_back({bedlam::catalog()[i].id, 0U, wavs.back()});
+                }
+                mix_ = std::make_unique<bedlam::SamplePlayer>(entries, 32U,
+                    bedlam::AudioOutput::Device, mix_groups_);
+            });
+            return;
+        }
+        if (ImGui::Button("Player fire")) fire_mix("rail_impulse", "player", 0.18F, 20U);
+        ImGui::SameLine();
+        if (ImGui::Button("Enemy fire")) fire_mix("plasma_discharge", "enemy", 0.18F, 20U);
+        ImGui::SameLine();
+        if (ImGui::Button("Pickup")) fire_mix("crystal_pickup", "pickup", 0.35F, 60U);
+        ImGui::SameLine();
+        if (ImGui::Button("Warning")) fire_mix("incoming_warning", "warning", 0.40F, 100U);
+        ImGui::SameLine();
+        if (ImGui::Button("Burst (32 requests)")) {
+            for (unsigned i = 0; i < 8U; ++i) {
+                fire_mix("rail_impulse", "player", 0.18F, 20U);
+                fire_mix("plasma_discharge", "enemy", 0.18F, 20U);
+                fire_mix("crystal_pickup", "pickup", 0.35F, 60U);
+                fire_mix("incoming_warning", "warning", 0.40F, 100U);
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Stop mix")) mix_->stop_all();
+        const auto stats = mix_->stats();
+        ImGui::Text("Voices %zu/%zu | Played %llu | Dropped %llu | Stolen %llu",
+                    stats.active, stats.capacity, static_cast<unsigned long long>(stats.played),
+                    static_cast<unsigned long long>(stats.dropped), static_cast<unsigned long long>(stats.stolen));
+        ImGui::ProgressBar(stats.output_peak, ImVec2(-1, 0), "Output peak");
+        for (std::size_t i = 0; i < mix_groups_.size(); ++i) {
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::SetNextItemWidth(120.0F);
+            if (ImGui::SliderFloat(mix_groups_[i].name.data(), &mix_gains_[i], 0.0F, 1.0F))
+                attempt([&] { mix_->set_group_gain(mix_groups_[i].name, mix_gains_[i]); });
+            ImGui::PopID();
+            if (i + 1U < mix_groups_.size()) ImGui::SameLine();
+        }
+        ImGui::Separator();
+    }
+    void fire_mix(std::string_view id, std::string_view group, float gain, unsigned priority) {
+        preview_.stop();
+        (void)mix_->play(id, mix_sequence_++, gain, priority, group);
+    }
+
     void refresh(bool play) {
         preview_.stop();
         notice_.clear();
@@ -229,7 +287,7 @@ private:
         metrics_ = bedlam::analyze(current_.samples);
         spectrum_ = spectrum(current_.samples);
         if (play) {
-            attempt([&] { preview_.play(current_, volume_); });
+            attempt([&] { if (mix_) mix_->stop_all(); preview_.play(current_, volume_); });
         }
     }
 
@@ -296,7 +354,7 @@ private:
             ImGui::TextDisabled("%s / %u ms / seed %u", recipe.category.data(),
                                 recipe.duration_ms, recipe.seed);
             if (ImGui::Button("Play / Replay", ImVec2(142, 34))) {
-                attempt([&] { preview_.play(current_, volume_); });
+                attempt([&] { if (mix_) mix_->stop_all(); preview_.play(current_, volume_); });
             }
             ImGui::SameLine();
             if (ImGui::Button("Stop", ImVec2(72, 34))) { preview_.stop(); }
@@ -307,7 +365,7 @@ private:
             }
             if (!ImGui::GetIO().WantTextInput && !ImGui::IsAnyItemActive() &&
                 ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
-                attempt([&] { preview_.play(current_, volume_); });
+                attempt([&] { if (mix_) mix_->stop_all(); preview_.play(current_, volume_); });
             }
             ImGui::SetNextItemWidth(-1.0F);
             if (ImGui::SliderInt("##variant", &variant_, 0, static_cast<int>(recipe.variants - 1U),
@@ -388,6 +446,12 @@ private:
     std::vector<bedlam::Audio> previews_;
     std::vector<std::string_view> categories_;
     bedlam::preview::Player preview_;
+    static constexpr std::array mix_groups_{bedlam::MixerGroup{"player", 8U, .72F, .28F},
+        bedlam::MixerGroup{"enemy", 8U, 1.0F, .24F}, bedlam::MixerGroup{"pickup", 8U, 1.0F, .28F},
+        bedlam::MixerGroup{"warning", 8U, 1.0F, .44F}};
+    std::array<float, 4> mix_gains_{.72F, 1.0F, 1.0F, 1.0F};
+    std::unique_ptr<bedlam::SamplePlayer> mix_;
+    std::uint64_t mix_sequence_{};
     bedlam::Audio current_{};
     bedlam::Metrics metrics_{};
     std::array<float, 256> spectrum_{};

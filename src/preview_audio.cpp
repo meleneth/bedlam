@@ -1,10 +1,5 @@
 #include "preview_audio.hpp"
 #include "preview_timing.hpp"
-
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_init.h>
-#include <SDL3/SDL_timer.h>
-
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -13,147 +8,68 @@
 
 namespace bedlam::preview {
 namespace {
-// A cold physical output may ramp or wake asynchronously. The short guard on
-// warm plays also protects the first transient across conversion-buffer resets.
-
 void check(bool ok) {
-    if (!ok) {
-        throw std::runtime_error(std::string("SDL preview: ") + SDL_GetError());
-    }
+    if (!ok) throw std::runtime_error(std::string("SDL mixer preview: ") + SDL_GetError());
 }
-
-int silence_bytes(std::uint32_t rate, std::uint32_t milliseconds) {
-    return static_cast<int>(static_cast<std::uint64_t>(rate) * milliseconds / 1000U *
-                            sizeof(float));
 }
-} // namespace
-
 Player::~Player() {
-    reset();
-    if (initialized_) {
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    }
+    mixer_.reset();
+    if (initialized_) { MIX_Quit(); SDL_QuitSubSystem(SDL_INIT_AUDIO); }
 }
-
-void Player::reset() noexcept {
-    stream_.reset();
-    rate_ = 0;
-    sample_bytes_ = 0;
-    tail_bytes_ = 0;
-    warm_ready_ = 0;
-    warm_until_ = 0;
-}
-
-void Player::open(std::uint32_t rate) {
-    if (rate < 8000U || rate > 96000U) {
-        throw std::invalid_argument("unsupported audition sample rate");
-    }
-    if (stream_ && rate_ == rate) {
-        return;
-    }
-    reset();
+void Player::open() {
+    if (track_) return;
     if (!initialized_) {
         check(SDL_InitSubSystem(SDL_INIT_AUDIO));
+        if (!MIX_Init()) { SDL_QuitSubSystem(SDL_INIT_AUDIO); check(false); }
         initialized_ = true;
     }
-    SDL_AudioSpec spec{};
-    spec.format = SDL_AUDIO_F32;
-    spec.channels = 1;
-    spec.freq = static_cast<int>(rate);
-    stream_.reset(SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
-                                            nullptr, nullptr));
-    try {
-        check(stream_ != nullptr);
-        rate_ = rate;
-        check(SDL_ResumeAudioStreamDevice(stream_.get()));
-    } catch (...) {
-        reset();
-        throw;
-    }
+    mixer_.reset(MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr));
+    check(mixer_ != nullptr);
+    track_ = MIX_CreateTrack(mixer_.get());
+    check(track_ != nullptr);
+    warm_ready_ = SDL_GetTicks() + cold_lead_ms;
+    warm_until_ = warm_ready_ + idle_guard_ms;
 }
-
-void Player::silence(std::uint32_t milliseconds) {
-    const auto bytes = silence_bytes(rate_, milliseconds);
-    const std::vector<float> zeros(static_cast<std::size_t>(bytes) / sizeof(float), 0.0F);
-    check(SDL_PutAudioStreamData(stream_.get(), zeros.data(), bytes));
-}
-
-void Player::warmup() {
-    try {
-        open(48000U);
-        silence(cold_lead_ms);
-        check(SDL_FlushAudioStream(stream_.get()));
-        // If Play arrives before the pre-roll drains, it must use a cold lead.
-        warm_ready_ = SDL_GetTicks() + cold_lead_ms;
-        warm_until_ = warm_ready_ + idle_guard_ms;
-    } catch (...) {
-        reset();
-        throw;
-    }
-}
-
+void Player::warmup() { open(); }
 void Player::play(const Audio& audio, float gain) {
-    if (audio.samples.empty() ||
+    if (audio.samples.empty() || audio.sample_rate < 8000U || audio.sample_rate > 96000U ||
         audio.samples.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) /
-                                   sizeof(float) - 96000U) {
-        throw std::invalid_argument("invalid audition buffer size");
-    }
-    try {
-        open(audio.sample_rate);
-        const auto now = SDL_GetTicks();
-        const auto lead_ms = lead_time(now, warm_ready_, warm_until_);
-        if (lead_ms == cold_lead_ms) { warm_ready_ = now + cold_lead_ms; }
-        check(SDL_ClearAudioStream(stream_.get()));
-        check(SDL_SetAudioStreamGain(stream_.get(), gain));
-        sample_bytes_ = static_cast<int>(audio.samples.size() * sizeof(float));
-        tail_bytes_ = silence_bytes(rate_, tail_ms);
-        // These guards belong to the transport, never the PCM waveform or export.
-        silence(lead_ms);
-        check(SDL_PutAudioStreamData(stream_.get(), audio.samples.data(), sample_bytes_));
-        silence(tail_ms);
-        check(SDL_FlushAudioStream(stream_.get()));
-        warm_until_ = now + lead_ms + tail_ms + idle_guard_ms +
-                      static_cast<std::uint64_t>(audio.samples.size()) * 1000U / rate_;
-    } catch (...) {
-        reset();
-        throw;
-    }
+        sizeof(float) - 96000U) throw std::invalid_argument("invalid audition buffer");
+    open();
+    const auto now = SDL_GetTicks();
+    const auto lead_ms = lead_time(now, warm_ready_, warm_until_);
+    if (lead_ms == cold_lead_ms) warm_ready_ = now + cold_lead_ms;
+    const auto lead = static_cast<std::size_t>(audio.sample_rate) * lead_ms / 1000U;
+    const auto tail = static_cast<std::size_t>(audio.sample_rate) * tail_ms / 1000U;
+    std::vector<float> padded(lead + audio.samples.size() + tail, 0.0F);
+    std::copy(audio.samples.begin(), audio.samples.end(), padded.begin() + static_cast<std::ptrdiff_t>(lead));
+    const SDL_AudioSpec spec{SDL_AUDIO_F32, 1, static_cast<int>(audio.sample_rate)};
+    std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> source{
+        MIX_LoadRawAudio(mixer_.get(), padded.data(), padded.size() * sizeof(float), &spec),
+        MIX_DestroyAudio};
+    check(source != nullptr);
+    check(MIX_StopTrack(track_, 0));
+    check(MIX_SetTrackAudio(track_, source.get()));
+    check(MIX_SetTrackGain(track_, gain));
+    check(MIX_PlayTrack(track_, 0));
+    lead_frames_ = static_cast<std::int64_t>(lead);
+    content_frames_ = static_cast<std::int64_t>(audio.samples.size());
+    warm_until_ = now + lead_ms + tail_ms + idle_guard_ms +
+        static_cast<std::uint64_t>(audio.samples.size()) * 1000U / audio.sample_rate;
 }
-
 void Player::stop() noexcept {
-    sample_bytes_ = 0;
-    tail_bytes_ = 0;
-    if (stream_) {
-        if (!SDL_ClearAudioStream(stream_.get())) {
-            reset();
-        } else {
-            warm_until_ = std::min(warm_until_, SDL_GetTicks() + idle_guard_ms);
-        }
-    }
+    if (track_) (void)MIX_StopTrack(track_, 0);
+    content_frames_ = 0;
 }
-
 void Player::set_gain(float gain) {
-    if (stream_) {
-        check(SDL_SetAudioStreamGain(stream_.get(), gain));
-    }
+    if (track_) check(MIX_SetTrackGain(track_, gain));
 }
-
-int Player::queued() {
-    if (!stream_) { return 0; }
-    const auto remaining = SDL_GetAudioStreamQueued(stream_.get());
-    if (remaining < 0) {
-        const std::string error = SDL_GetError();
-        reset();
-        throw std::runtime_error("SDL preview queue: " + error);
-    }
-    return remaining;
-}
-
-bool Player::pending() { return queued() > 0; }
-
+bool Player::pending() { return track_ && MIX_TrackPlaying(track_); }
 float Player::progress() {
-    if (sample_bytes_ <= 0) { return 0.0F; }
-    const auto remaining = queued();
-    return content_progress(remaining, sample_bytes_, tail_bytes_);
+    if (content_frames_ <= 0) return 0.0F;
+    if (!pending()) return 1.0F;
+    const auto position = MIX_GetTrackPlaybackPosition(track_);
+    return std::clamp(static_cast<float>(position - lead_frames_) /
+                      static_cast<float>(content_frames_), 0.0F, 1.0F);
 }
 } // namespace bedlam::preview

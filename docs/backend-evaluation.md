@@ -1,21 +1,20 @@
-# Backend evaluation gate
+# Backend verification roadmap
 
-The offline renderer and native SDL3 single-stream audition are deliberately
-independent of the gameplay mixer. Neither an SDL3_mixer nor a miniaudio
-integration has yet been selected or benchmarked.
+SDL3_mixer 3.2.4 is selected for playback; the offline recipe renderer remains
+independent of it. The native audition and shared game runtime use SDL3_mixer.
+The no-device mixer contract covers simultaneous tracks, priority and groups;
+physical-device and platform verification remain outstanding.
 
-Candidates:
-- SDL3_mixer: use SDL 3.4+ (not the 3.2.6 minimum currently accepted by the Feral
-  SDL recipe), pin an actual stable release, verify its memory/IOStream loading,
-  track groups, offline mixer and stream semantics.
-- miniaudio: pin immutable release, verify decoder/source ownership, resource
-  jobs, custom VFS, node graph, no-device rendering and platform linkage.
+Deferred evaluation:
+- SDL3_mixer: verify the pinned stable release on real hardware, measure group
+  and offline mix performance, and exercise streaming semantics.
+- miniaudio: reconsider only if an actual SDL3_mixer limitation warrants it.
 - Faust is a separate synthesis compiler evaluation, not a competing mixer.
   Generate one equivalent FM instrument as C++, confirm library licensing,
   host-only toolchain and native/wasm build options, compare output spectra,
   cost and parameter semantics to the initial Bedlam primitives.
 
-For each mixer implement the same isolated fixture using Bedlam's rendered
+For the selected mixer implement the same isolated fixture using Bedlam's rendered
 PCM, not separate content:
 1. Open no-device mixer and load one in-memory sample with retained backing.
 2. Render 1, 16, 64 and 128 overlapping voices at 48 kHz into fixed blocks.
@@ -30,5 +29,5 @@ PCM, not separate content:
    before playback and explicit suspension/resumption handling.
 
 Record pass/fail by fixture, pin tested versions, and record measurement context.
-Do not select a backend purely on the size of a feature list. A playback backend
+Do not add another backend without demonstrated need. A playback backend
 must not expose its device or mixer types through the core recipe API.

@@ -6,7 +6,7 @@ A declarative game-audio authoring toolkit, offline asset cooker, reusable C++20
 
 ## Status
 
-The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and an SDL3 + Dear ImGui sound workbench, and includes headless compiler and DSP tests. A bounded SDL3 sample playback adapter and Manyfold executable-embedding helper are also available for games. The full adaptive cue scheduler and asset-pack residency integration remain future work.
+The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and an SDL3 + Dear ImGui sound workbench, and includes headless compiler and DSP tests. A 32-voice SDL3_mixer sample playback adapter and Manyfold executable-embedding helper are also available for games. The full adaptive cue scheduler and asset-pack residency integration remain future work.
 
 ## Bootstrap (maintainers only)
 
@@ -86,7 +86,7 @@ All variants are zero-indexed. `render-all` writes every authored variation in c
 
 Current synthesis supports sine/FM, triangle, saw, square, white and smoothed-noise (approximate pink) oscillators; exponential pitch curves, linear attack/release, per-layer lowpass, saturation, timed layering and seeded pitch/gain variation. Saw and square have polyBLEP edge correction; complex FM/triangle aliasing and high-quality filters remain limitations. Peak protection scales summed PCM only when it exceeds 0.95. Floating-point samples are deterministic within a compatible build, not claimed bit-identical across architectures or libm implementations. WAV export is little-endian mono signed PCM16 at 48 kHz by default.
 
-Edit `content/cues.rb` and rebuild. The trusted Ruby compiler (`tools/generate_cues.rb`) checks ranges, names, timing, waves and layer counts, then emits immutable C++ recipe tables. No Ruby or audio device is used to render at runtime. The initial `play` command is a bounded single SDL3 buffered stream for audition, **not** a gameplay playback backend decision.
+Edit `content/cues.rb` and rebuild. The trusted Ruby compiler (`tools/generate_cues.rb`) checks ranges, names, timing, waves and layer counts, then emits immutable C++ recipe tables. No Ruby or audio device is used to render at runtime. The `play` command auditions one waveform through SDL3_mixer; the gallery also exercises the shared polyphonic game sample player.
 
 See [backend evaluation plan](docs/backend-evaluation.md) for remaining comparative tests.
 
@@ -103,7 +103,7 @@ or needs the synthesis code, gallery, or external sound files.
 - **Ruby authoring gem / CLI:** trusted declarative recipes, validation, lowering into versioned data or generated code, offline compilation, asset provenance and diagnostics.
 - **Portable C++ core:** cue scheduling, parameter binding, deterministic variation, routing policy, bounded voice/concurrency decisions and headless testability.
 - **DSP and rendering:** synthesize and manipulate samples offline; optionally compile continuous instruments to native code for real-time use. Evaluate Faust rather than reinventing sophisticated DSP.
-- **Playback adapter:** select one backend after a focused SDL3_mixer versus miniaudio comparison. SDL3_mixer requires SDL 3.4+; the initial Feral SDL3 scaffold alone does not imply mixer compatibility. Do not write a device/mixer engine or a multi-backend framework without demonstrated need.
+- **Playback adapter:** SDL3_mixer 3.2.4, SDL 3.4+, one retained device, independent tracks, named groups/tags, per-group volume and voice caps. Bedlam supplies game policies, not another sound mixer.
 - **Gallery:** native audition and design workbench; eventually `bedlam_gallery`. Waveforms, spectrograms, layer isolation, parameter editing, seeded variations, A/B audition, polyphony/positioning fixtures, export and recipe inspection.
 - **Manyfold:** optional asset-cooking and retrieval integration. Bedlam owns audio semantics; Manyfold owns asset identity, cooking coordination, bundle storage and retrieval. Bedlam must also work without Manyfold. Do not invent a competing general-purpose asset pack format.
 - **Fryer:** peer presentation library; both may respond to the same semantic gameplay event. Neither owns simulation. Feral provisions the native project but never becomes a fresh-clone build dependency.
@@ -152,7 +152,7 @@ Manyfold currently supports embedded assets and plans external asset bundles. Au
 ## Milestones
 
 1. Bootstrap the native skeleton, verify build and tests.
-2. Compare SDL3_mixer and miniaudio with headless/offline mixing, memory-backed samples, streaming and a real device smoke test. Evaluate Faust and pin chosen dependencies.
+2. Verify the pinned SDL3_mixer backend on target hardware and with offline, memory-backed samples. Streaming and Faust evaluation remain future work.
 3. Initial sound recipe compilation, validation, offline renderer and standalone CMake target (`bedlam::bedlam`) implemented. Cue IR, scheduler and gameplay playback still pending.
 4. Build a substantial audition gallery with original synthesized and imported sound families plus objective diagnostics.
 5. Integrate Manyfold's asset interface and live instruments; first gameplay integration in Null Velocity, replacing duplicate audio code where warranted.
@@ -184,7 +184,7 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 <!-- feral:entry:6c696e6b3a6265646c616d3a6265646c616d5f636f7265 -->
 - `bedlam` privately links `bedlam_core`.
 <!-- feral:entry:7573653a73646c333a6265646c616d -->
-- Recipe `sdl3` (`release-3.4.0`) links `SDL3::SDL3` to `bedlam`.
+- Recipe `sdl3` (`release-3.4.12`) links `SDL3::SDL3` to `bedlam`.
 <!-- feral:entry:7573653a666d743a6265646c616d -->
 - Recipe `fmt` (`12.1.0`) links `fmt::fmt` to `bedlam`.
 <!-- feral:entry:636174636832 -->
@@ -208,3 +208,15 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 <!-- feral:entry:646562 -->
 - Edit and commit `packaging/debian/metadata.cmake`, then run `feral package` (native Release). Packages appear in `build/desktop/release/packages/`. Requires CPack, dpkg and dpkg-dev.
 <!-- feral:capabilities:end -->
+
+### Polyphonic playback
+
+The gallery's **Polyphonic mixer** panel uses the same sample player as games.
+Open it, trigger overlapping player/enemy fire, pickups and warnings (or use
+Burst), and adjust independent group faders. Active voices, played/dropped/stolen
+requests and output peak are displayed. The waveform inspector remains a solo
+audition of the currently edited variant.
+
+See [embedded playback and named mixer groups](docs/embedding.md). The source
+configuration builds SDL3_mixer 3.2.4 with built-in WAV support only; no extra
+codec packages or runtime asset files are required.
