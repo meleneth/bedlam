@@ -6,7 +6,7 @@ A declarative game-audio authoring toolkit, offline asset cooker, reusable C++20
 
 ## Status
 
-The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and an SDL3 + Dear ImGui sound workbench, and includes headless compiler and DSP tests. It does not yet implement a gameplay mixer, cue scheduler or Manyfold integration.
+The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and an SDL3 + Dear ImGui sound workbench, and includes headless compiler and DSP tests. A bounded SDL3 sample playback adapter and Manyfold executable-embedding helper are also available for games. The full adaptive cue scheduler and asset-pack residency integration remain future work.
 
 ## Bootstrap (maintainers only)
 
@@ -89,6 +89,14 @@ Current synthesis supports sine/FM, triangle, saw, square, white and smoothed-no
 Edit `content/cues.rb` and rebuild. The trusted Ruby compiler (`tools/generate_cues.rb`) checks ranges, names, timing, waves and layer counts, then emits immutable C++ recipe tables. No Ruby or audio device is used to render at runtime. The initial `play` command is a bounded single SDL3 buffered stream for audition, **not** a gameplay playback backend decision.
 
 See [backend evaluation plan](docs/backend-evaluation.md) for remaining comparative tests.
+
+## Embedded game audio
+
+See [embedded sample integration](docs/embedding.md). Games can fetch a pinned
+Bedlam source checkout without configuring its standalone application, cook
+selected recipe variants on the build host, use Manyfold to embed each WAV, and
+link only the bounded SDL sample player. The executable never evaluates Ruby
+or needs the synthesis code, gallery, or external sound files.
 
 ## Architecture and ownership
 
