@@ -24,4 +24,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - `bedlam` privately links `bedlam_core`.
 <!-- feral:entry:7573653a73646c333a6265646c616d -->
 - Recipe `sdl3` (`release-3.4.0`) links `SDL3::SDL3` to `bedlam`.
+<!-- feral:entry:7573653a666d743a6265646c616d -->
+- Recipe `fmt` (`12.1.0`) links `fmt::fmt` to `bedlam`.
 <!-- feral:capabilities:end -->
