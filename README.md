@@ -6,7 +6,7 @@ A declarative game-audio authoring toolkit, offline asset cooker, reusable C++20
 
 ## Status
 
-This repository begins with an optional Feral bootstrap. It is not yet an audio engine, synthesizer or gallery. The generated executable and Ruby codegen example are scaffolding.
+The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and a command-line audition tool, and includes headless compiler and DSP tests. It does not yet implement a gameplay mixer, cue scheduler, graphical gallery or Manyfold integration.
 
 ## Bootstrap (maintainers only)
 
@@ -43,6 +43,24 @@ feral build
 feral test
 feral run
 ```
+
+## First audio lab
+
+```sh
+./build/native/bedlam list
+./build/native/bedlam inspect plasma_discharge
+./build/native/bedlam play plasma_discharge 3
+./build/native/bedlam render shield_fracture /tmp/shield.wav 2
+./build/native/bedlam render-all build/audio-gallery
+```
+
+All variants are zero-indexed. `render-all` writes every authored variation in category directories. `list`, `inspect` and rendering do not initialize SDL or open an audio device. Configure with `-DBEDLAM_BUILD_AUDITION=OFF` to omit SDL entirely from the CLI build. The static core target is `bedlam::bedlam`.
+
+Current synthesis supports sine/FM, triangle, saw, square, white and smoothed-noise (approximate pink) oscillators; exponential pitch curves, linear attack/release, per-layer lowpass, saturation, timed layering and seeded pitch/gain variation. Saw and square have polyBLEP edge correction; complex FM/triangle aliasing and high-quality filters remain limitations. Peak protection scales summed PCM only when it exceeds 0.95. Floating-point samples are deterministic within a compatible build, not claimed bit-identical across architectures or libm implementations. WAV export is little-endian mono signed PCM16 at 48 kHz by default.
+
+Edit `content/cues.rb` and rebuild. The trusted Ruby compiler (`tools/generate_cues.rb`) checks ranges, names, timing, waves and layer counts, then emits immutable C++ recipe tables. No Ruby or audio device is used to render at runtime. The initial `play` command is a bounded single SDL3 buffered stream for audition, **not** a gameplay playback backend decision.
+
+See [backend evaluation plan](docs/backend-evaluation.md) for remaining comparative tests.
 
 ## Architecture and ownership
 
@@ -99,7 +117,7 @@ Manyfold currently supports embedded assets and plans external asset bundles. Au
 
 1. Bootstrap the native skeleton, verify build and tests.
 2. Compare SDL3_mixer and miniaudio with headless/offline mixing, memory-backed samples, streaming and a real device smoke test. Evaluate Faust and pin chosen dependencies.
-3. Implement Ruby recipe/cue IR, validation, offline rendering and basic runtime playback; expose a standalone CMake library target (`bedlam::bedlam` planned).
+3. Initial sound recipe compilation, validation, offline renderer and standalone CMake target (`bedlam::bedlam`) implemented. Cue IR, scheduler and gameplay playback still pending.
 4. Build a substantial audition gallery with original synthesized and imported sound families plus objective diagnostics.
 5. Integrate Manyfold's asset interface and live instruments; first gameplay integration in Null Velocity, replacing duplicate audio code where warranted.
 6. Cross-game adoption in Vectorburn, Hyperverse and Fairlanes; Fryer synchronization fixtures.
