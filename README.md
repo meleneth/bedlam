@@ -6,7 +6,7 @@ A declarative game-audio authoring toolkit, offline asset cooker, reusable C++20
 
 ## Status
 
-The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and a command-line audition tool, and includes headless compiler and DSP tests. It does not yet implement a gameplay mixer, cue scheduler, graphical gallery or Manyfold integration.
+The Feral foundation is in place. The initial offline synthesis slice compiles trusted Ruby recipes to C++ tables, renders deterministic mono PCM and PCM16 WAV, exposes 14 original layered sound recipes and an SDL3 + Dear ImGui sound workbench, and includes headless compiler and DSP tests. It does not yet implement a gameplay mixer, cue scheduler or Manyfold integration.
 
 ## Bootstrap (maintainers only)
 
@@ -44,7 +44,33 @@ feral test
 feral run
 ```
 
-## First audio lab
+## Sound workbench
+
+Run it like a normal desktop application. The default executable opens the
+SDL3 + Dear ImGui gallery; no arguments are necessary.
+
+```sh
+feral build
+feral run
+```
+
+Or with the native build above, run `./build/native/bedlam`. The gallery
+includes searchable/category-filtered sound cards with real waveform thumbnails,
+click-to-audition, variant selection, volume, replay/stop, queue progress,
+a transient spectrum, peak/RMS/DC, layer soloing and WAV export to a chosen
+directory. Space replays and Escape closes. The export is the current preview
+(full sound or selected layer), with the authored PCM gain rather than the
+audition volume. The spectrum is a 1024-sample Hann-window DFT centered near the
+strongest sample. Queue progress is approximate and does not measure hardware
+latency. If a device cannot be opened, the inspector and export still work.
+
+Dear ImGui v1.92.6 is a pinned gallery-only dependency. SDL_Renderer3 is used
+for this tool-oriented UI, not the ecosystem's game graphics. Set both
+`-DBEDLAM_BUILD_AUDITION=OFF -DBEDLAM_BUILD_GALLERY=OFF` for a device/UI-free
+CLI build. The gallery is desktop-first; browser and Android UI support is
+not verified.
+
+## Headless audio tooling
 
 ```sh
 ./build/native/bedlam list
@@ -54,7 +80,7 @@ feral run
 ./build/native/bedlam render-all build/audio-gallery
 ```
 
-All variants are zero-indexed. `render-all` writes every authored variation in category directories. `list`, `inspect` and rendering do not initialize SDL or open an audio device. Configure with `-DBEDLAM_BUILD_AUDITION=OFF` to omit SDL entirely from the CLI build. The static core target is `bedlam::bedlam`.
+All variants are zero-indexed. `render-all` writes every authored variation in category directories. `list`, `inspect` and rendering do not initialize SDL or open an audio device. Configure with `-DBEDLAM_BUILD_AUDITION=OFF -DBEDLAM_BUILD_GALLERY=OFF` to omit SDL entirely from the CLI build. The static core target is `bedlam::bedlam`.
 
 Current synthesis supports sine/FM, triangle, saw, square, white and smoothed-noise (approximate pink) oscillators; exponential pitch curves, linear attack/release, per-layer lowpass, saturation, timed layering and seeded pitch/gain variation. Saw and square have polyBLEP edge correction; complex FM/triangle aliasing and high-quality filters remain limitations. Peak protection scales summed PCM only when it exceeds 0.95. Floating-point samples are deterministic within a compatible build, not claimed bit-identical across architectures or libm implementations. WAV export is little-endian mono signed PCM16 at 48 kHz by default.
 

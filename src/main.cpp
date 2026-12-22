@@ -8,6 +8,10 @@
 #include <string>
 #include <string_view>
 
+#ifdef BEDLAM_GALLERY
+int run_gallery();
+#endif
+
 #ifdef BEDLAM_AUDITION
 void audition(const bedlam::Audio& audio);
 #endif
@@ -15,6 +19,7 @@ void audition(const bedlam::Audio& audio);
 namespace {
 void usage() {
     std::cout << "Bedlam | Controlled chaos\n"
+                 "  bedlam [gallery] (default desktop workbench)\n"
                  "  bedlam list\n"
                  "  bedlam inspect SOUND [VARIANT]\n"
                  "  bedlam render SOUND OUTPUT.wav [VARIANT]\n"
@@ -51,10 +56,25 @@ void describe(const bedlam::Recipe& recipe, const bedlam::Audio& audio) {
 
 int run(std::span<char*> args) {
     if (args.size() == 1U) {
+#ifdef BEDLAM_GALLERY
+        return run_gallery();
+#else
+        usage();
+        return 0;
+#endif
+    }
+    const std::string_view command{args[1]};
+    if ((command == "--help" || command == "-h") && args.size() == 2U) {
         usage();
         return 0;
     }
-    const std::string_view command{args[1]};
+    if (command == "gallery" && args.size() == 2U) {
+#ifdef BEDLAM_GALLERY
+        return run_gallery();
+#else
+        throw std::runtime_error("this build has BEDLAM_BUILD_GALLERY=OFF");
+#endif
+    }
     if (command == "list" && args.size() == 2U) {
         for (const auto& recipe : bedlam::catalog()) {
             std::cout << recipe.category << " / " << recipe.id << " (" << recipe.duration_ms

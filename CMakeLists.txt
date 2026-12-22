@@ -13,7 +13,8 @@ include(FetchContent)
 FetchContent_Declare(catch2 GIT_REPOSITORY "https://github.com/catchorg/Catch2.git" GIT_TAG "v3.5.2")
 FetchContent_MakeAvailable(catch2)
 option(BEDLAM_BUILD_AUDITION "Build the SDL3 audio audition command" ON)
-if(BEDLAM_BUILD_AUDITION)
+option(BEDLAM_BUILD_GALLERY "Build the SDL3 + Dear ImGui audio workbench" ${BEDLAM_BUILD_AUDITION})
+if(BEDLAM_BUILD_AUDITION OR BEDLAM_BUILD_GALLERY)
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "Feral dependency policy")
 set(SDL_TESTS OFF CACHE BOOL "Feral dependency policy")
 set(SDL_EXAMPLES OFF CACHE BOOL "Feral dependency policy")
@@ -49,6 +50,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(bedlam_smoke PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 add_test(NAME bedlam_smoke COMMAND bedlam_smoke)
+add_test(NAME bedlam_cli_list COMMAND bedlam list)
+add_test(NAME bedlam_cli_help COMMAND bedlam --help)
 add_library(bedlam_core STATIC src/bedlam_core/bedlam_core.cpp src/bedlam_core/catalog.cpp)
 add_library(bedlam::bedlam ALIAS bedlam_core)
 target_include_directories(bedlam_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -60,6 +63,24 @@ if(BEDLAM_BUILD_AUDITION)
   target_sources(bedlam PRIVATE src/audition.cpp)
   target_compile_definitions(bedlam PRIVATE BEDLAM_AUDITION=1)
   target_link_libraries(bedlam PRIVATE SDL3::SDL3)
+endif()
+if(BEDLAM_BUILD_GALLERY)
+  FetchContent_Declare(bedlam_imgui GIT_REPOSITORY "https://github.com/ocornut/imgui.git"
+    GIT_TAG "v1.92.6" GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(bedlam_imgui)
+  add_library(bedlam_imgui_backend STATIC
+    "${bedlam_imgui_SOURCE_DIR}/imgui.cpp"
+    "${bedlam_imgui_SOURCE_DIR}/imgui_draw.cpp"
+    "${bedlam_imgui_SOURCE_DIR}/imgui_tables.cpp"
+    "${bedlam_imgui_SOURCE_DIR}/imgui_widgets.cpp"
+    "${bedlam_imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+    "${bedlam_imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
+  target_include_directories(bedlam_imgui_backend SYSTEM PUBLIC
+    "${bedlam_imgui_SOURCE_DIR}" "${bedlam_imgui_SOURCE_DIR}/backends")
+  target_link_libraries(bedlam_imgui_backend PUBLIC SDL3::SDL3)
+  target_sources(bedlam PRIVATE src/gallery.cpp)
+  target_compile_definitions(bedlam PRIVATE BEDLAM_GALLERY=1)
+  target_link_libraries(bedlam PRIVATE bedlam_imgui_backend)
 endif()
 target_link_libraries(bedlam_smoke PRIVATE Catch2::Catch2WithMain bedlam_core)
 add_executable(bedlam_audio_contract tests/audio_contract.cpp)
